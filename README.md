@@ -1,4 +1,6 @@
-# Order book depth and slippage
+# Order book depth and slippage simulator
+
+**[Try the live demo →](https://onchainalpha.github.io/order-book-depth/)** · [All demos](https://onchainalpha.github.io/onchain-bureau-demos/)
 
 Two books quote the same spread. Why does one cost **$110.80 more** for a 1,000-token buy?
 
