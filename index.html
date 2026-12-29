@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Buy or sell against two fictional order books. Both start at a $9.99 bid and a $10.01 ask."
+    />
+    <title>Order book depth simulator | Onchain Bureau</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="model.js"></script>
+  </head>
+  <body class="depth">
+    <main>
+      <header>
+        <a class="brand" href="https://onchainbureau.com/">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="32"
+            height="32"
+          >
+            <rect width="16" height="16" fill="#07090B" />
+            <path
+              fill="#F3F2ED"
+              d="M8,2L10.25,2C11.955,2 13,3.045 13,4.75L13,6.25L11.75,7.5L14,9L14,11.25C14,12.955 12.955,14 11.25,14L8,14ZM4.75,2L6,2L6,14L4.75,14C3.045,14 2,12.955 2,11.25L2,4.75C2,3.045 3.045,2 4.75,2Z"
+            />
+          </svg>
+          Onchain Bureau
+        </a>
+        <span class="tag">Market liquidity / Demo</span>
+      </header>
+      <h1>Same spread. <em>Same cost?</em></h1>
+      <p class="lead">
+        Buy or sell against two fictional order books. Both start at a $9.99 bid and a $10.01 ask.
+      </p>
+      <noscript>Turn on JavaScript to try the example.</noscript>
+      <div class="controls">
+        <div class="choice" role="group" aria-label="Order side">
+          <button aria-pressed="true" id="buy">Buy</button
+          ><button aria-pressed="false" id="sell">Sell</button>
+        </div>
+        <label for="size">Order size in tokens</label
+        ><input id="size" type="range" min="50" max="2500" step="50" value="1000" /><output
+          id="quantity"
+          for="size"
+        ></output>
+      </div>
+      <div class="grid" id="books"></div>
+      <template id="book">
+        <article>
+          <div class="row">
+            <h2></h2>
+            <span class="tag"></span>
+          </div>
+          <div class="row metrics">
+            <div>
+              <div class="number"></div>
+              <p>Average fill price</p>
+            </div>
+            <div>
+              <strong></strong>
+              <p class="caption"></p>
+            </div>
+          </div>
+          <div class="level label">
+            <span>Price</span><span>Depth</span><span>Fill / Size</span>
+          </div>
+          <div class="levels"></div>
+        </article>
+      </template>
+      <p id="result" class="result" role="status"></p>
+      <p class="note">
+        Bright bars show tokens filled at each price. The gray remainder is unused depth. Cost is
+        measured against the $10.00 midpoint before fees. These books are static.
+      </p>
+    </main>
+    <footer>
+      <p>
+        Want the rest of the code?
+        <a href="mailto:info@onchainbureau.com?subject=GitHub%20%2F%20order-book-depth"
+          >Email Onchain Bureau</a
+        >
+        or ask about joining <a href="https://t.me/web3bdhub">Web3 BD Hub</a> by referral.
+      </p>
+      <a href="https://onchainbureau.com/research/market-replay">Replay a real market ↗</a>
+    </footer>
+    <script>
+      const get = (id) => document.getElementById(id);
+      const books = sampleBooks();
+      const cash = (cents) => "$" + (cents / 100).toFixed(2);
+      let side = "buy";
+
+      function render() {
+        const size = Number(get("size").value);
+        get("quantity").value = size.toLocaleString("en-US");
+        const results = books.map((book) => sweep(book, side, size));
+        const largest = Math.max(...results.flatMap((b) => b.levels.map((l) => l.size)));
+        get("books").replaceChildren();
+        results.forEach((result, index) => {
+          const card = get("book").content.cloneNode(true);
+          const put = (selector, value) => {
+            card.querySelector(selector).textContent = value;
+          };
+          put("h2", books[index].name);
+          put(".tag", result.spreadBps + " bps spread");
+          put(".number", "$" + (result.average / 100).toFixed(4));
+          put("strong", result.remaining ? result.remaining + " short" : cash(result.cost));
+          put(".caption", result.remaining ? "Unfilled tokens" : "Cost vs. midpoint");
+          for (const { price, size: available, taken } of result.levels) {
+            const row = document.createElement("div");
+            row.className = "level";
+            row.innerHTML = '<span></span><div class="bar"><b></b></div><span></span>';
+            row.firstChild.textContent = cash(price);
+            row.lastChild.textContent = taken + " / " + available;
+            row.querySelector(".bar").style.width = (100 * available) / largest + "%";
+            row.querySelector("b").style.width = (100 * taken) / available + "%";
+            card.querySelector(".levels").append(row);
+          }
+          get("books").append(card);
+        });
+        const [deep, thin] = results;
+        if (thin.remaining || deep.remaining) {
+          get("result").textContent =
+            `The thin book fills ${thin.filled} of ${size} tokens and the deep book fills ${deep.filled}. A full cost comparison needs more depth.`;
+          return;
+        }
+        const difference = thin.cost - deep.cost;
+        get("result").textContent =
+          difference === 0
+            ? "Both orders fill at the best price. Increase the size to reach the next level."
+            : `In the thin book you ${side === "buy" ? "pay" : "receive"} ${cash(difference)} ${side === "buy" ? "more" : "less"} for the same ${size.toLocaleString("en-US")} tokens.`;
+      }
+
+      for (const id of ["buy", "sell"]) {
+        get(id).onclick = () => {
+          side = id;
+          get("buy").setAttribute("aria-pressed", side === "buy");
+          get("sell").setAttribute("aria-pressed", side === "sell");
+          render();
+        };
+      }
+      get("size").oninput = render;
+      render();
+    </script>
+  </body>
+</html>
